@@ -2,6 +2,7 @@ import { ICard, GameState, CardState, PropType } from '../utils/types';
 import { updateCoverStatus, getClickableCards } from './cardCoverChecker';
 import { SlotManager } from './slotManager';
 import { generateLevel, getLevelConfig, shuffleUncovedCards } from './levelGenerator';
+import { WechatUtils } from '../utils/helpers';
 
 /**
  * 游戏管理器 - 统一管理游戏状态、卡牌数据、道具使用
@@ -54,6 +55,13 @@ export class GameManager {
     private setState(newState: GameState): void {
         this.state = newState;
         this.onStateChange?.(this.state);
+
+        // 状态变更时的反馈
+        if (newState === GameState.SUCCESS) {
+            WechatUtils.vibrate('heavy');
+        } else if (newState === GameState.FAILED) {
+            WechatUtils.vibrate('medium');
+        }
     }
 
     /**
@@ -132,8 +140,10 @@ export class GameManager {
         }
 
         if (card.state === CardState.MAP) {
+            WechatUtils.vibrate('light');
             this.slotManager.insertCard(card);
         } else {
+            WechatUtils.vibrate('light');
             this.slotManager.moveFromTempToSlot(card);
         }
         

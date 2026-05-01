@@ -79,12 +79,16 @@ export function generateLevel(config: ILevelConfig): ICard[] {
         const col = posInLayer % config.cols;
         const row = Math.floor(posInLayer / config.cols);
 
+        // 增加轻微的随机偏移 (±5像素)，使堆叠看起来更自然
+        const randomOffsetX = (Math.random() - 0.5) * 10;
+        const randomOffsetY = (Math.random() - 0.5) * 10;
+
         cards.push({
             uuid: generateUUID(),
             type: shuffledTypes[i],
             layer,
-            x: col * width + layer * offsetX,
-            y: row * height + layer * offsetY,
+            x: col * width + layer * offsetX + randomOffsetX,
+            y: row * height + layer * offsetY + randomOffsetY,
             width,
             height,
             isCovered: false,

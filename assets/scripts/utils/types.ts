@@ -131,3 +131,28 @@ export const GAME_CONFIG = {
     /** 卡牌层级间距 */
     LAYER_OFFSET: { x: 2, y: 2 },
 };
+
+/**
+ * UI 渲染配置
+ */
+export const UI_CONFIG = {
+    /** 颜色配置 */
+    COLORS: {
+        BG_GRADIENT: ['#e0f7fa', '#80deea'],
+        CARD_WHITE: '#ffffff',
+        CARD_COVERED: '#9e9e9e',
+        CARD_BORDER: '#e0e0e0',
+        CARD_BORDER_COVERED: '#757575',
+        SLOT_BG: 'rgba(139, 69, 19, 0.2)',
+        SLOT_BORDER: '#8B4513',
+        TEMP_BG: 'rgba(70, 130, 180, 0.2)',
+        TEMP_BORDER: '#4682B4',
+        BTN_PRIMARY: '#4CAF50',
+        BTN_TEXT: '#FFFFFF',
+    },
+    /** 尺寸与半径 */
+    RADII: {
+        CARD: 8,
+        BUTTON: 5,
+    },
+};

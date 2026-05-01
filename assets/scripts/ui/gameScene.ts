@@ -1,5 +1,5 @@
 import { GameManager } from '../core/gameManager';
-import { ICard, CardState, GAME_CONFIG, CardType, GameState } from '../utils/types';
+import { ICard, CardState, GAME_CONFIG, CardType, GameState, UI_CONFIG } from '../utils/types';
 
 interface IButton {
     id: string;
@@ -100,6 +100,7 @@ export class GameScene {
             { id: 'shuffle', x: startX, y: startY, width: btnWidth, height: btnHeight, text: '🔀 洗牌' },
             { id: 'undo', x: startX + btnWidth + gap, y: startY, width: btnWidth, height: btnHeight, text: '↩️ 撤回' },
             { id: 'remove', x: startX + (btnWidth + gap) * 2, y: startY, width: btnWidth, height: btnHeight, text: '⬆️ 移出' },
+            { id: 'restart', x: this.screenWidth - 100, y: 40, width: 80, height: 36, text: '🔄 重开' },
         ];
     }
 
@@ -131,6 +132,7 @@ export class GameScene {
                 if (btn.id === 'shuffle') this.gameManager.useShuffle();
                 if (btn.id === 'undo') this.gameManager.useUndo();
                 if (btn.id === 'remove') this.gameManager.useRemove();
+                if (btn.id === 'restart') this.gameManager.startLevel(this.gameManager.getCurrentLevel());
                 return;
             }
         }
@@ -177,8 +179,11 @@ export class GameScene {
     }
 
     public render() {
-        // 清屏
-        this.ctx.fillStyle = '#f0f0f0';
+        // 绘制背景渐变
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, this.screenHeight);
+        gradient.addColorStop(0, UI_CONFIG.COLORS.BG_GRADIENT[0]);
+        gradient.addColorStop(1, UI_CONFIG.COLORS.BG_GRADIENT[1]);
+        this.ctx.fillStyle = gradient;
         this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
 
         const allCards = this.gameManager.getCards();
@@ -206,35 +211,41 @@ export class GameScene {
     private drawCard(card: ICard) {
         this.ctx.save();
 
-        // 绘制卡牌底色
-        this.ctx.fillStyle = card.isCovered ? '#888888' : '#ffffff';
-        // 添加阴影效果
-        this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
-        this.ctx.shadowBlur = 4;
-        this.ctx.shadowOffsetY = 2;
+        const radius = UI_CONFIG.RADII.CARD;
 
-        this.ctx.fillRect(card.x, card.y, card.width, card.height);
+        // 绘制卡牌阴影
+        this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+        this.ctx.shadowBlur = 6;
+        this.ctx.shadowOffsetY = 3;
+
+        // 绘制卡牌主体（圆角）
+        this.ctx.fillStyle = card.isCovered ? UI_CONFIG.COLORS.CARD_COVERED : UI_CONFIG.COLORS.CARD_WHITE;
+        this.ctx.beginPath();
+        this.ctx.roundRect(card.x, card.y, card.width, card.height, radius);
+        this.ctx.fill();
 
         // 绘制边框
-        this.ctx.strokeStyle = '#cccccc';
-        this.ctx.lineWidth = 1;
-        this.ctx.strokeRect(card.x, card.y, card.width, card.height);
-
-        // 清除阴影，绘制内部图案
         this.ctx.shadowColor = 'transparent';
+        this.ctx.strokeStyle = card.isCovered ? UI_CONFIG.COLORS.CARD_BORDER_COVERED : UI_CONFIG.COLORS.CARD_BORDER;
+        this.ctx.lineWidth = 2;
+        this.ctx.stroke();
 
-        const innerMargin = 5;
-        this.ctx.fillStyle = card.isCovered ? '#555555' : this.getCardColor(card.type);
-        this.ctx.fillRect(
+        // 绘制内部图案区域
+        const innerMargin = 6;
+        this.ctx.fillStyle = card.isCovered ? '#757575' : this.getCardColor(card.type);
+        this.ctx.beginPath();
+        this.ctx.roundRect(
             card.x + innerMargin,
             card.y + innerMargin,
             card.width - innerMargin * 2,
-            card.height - innerMargin * 2
+            card.height - innerMargin * 2,
+            radius - 2
         );
+        this.ctx.fill();
 
-        // 绘制图案文字(代替真实图案)
+        // 绘制图案文字(Emoji)
         const emoji = this.emojis[card.type] || '?';
-        this.ctx.fillStyle = card.isCovered ? '#aaaaaa' : '#333333';
+        this.ctx.fillStyle = card.isCovered ? '#bdbdbd' : '#333333';
         this.ctx.font = '36px Arial';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
@@ -246,8 +257,10 @@ export class GameScene {
 
         // 如果被遮挡，绘制半透明黑底
         if (card.isCovered) {
-            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-            this.ctx.fillRect(card.x, card.y, card.width, card.height);
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            this.ctx.beginPath();
+            this.ctx.roundRect(card.x, card.y, card.width, card.height, radius);
+            this.ctx.fill();
         }
 
         this.ctx.restore();
@@ -259,10 +272,10 @@ export class GameScene {
         const startX = (this.screenWidth - slotWidth) / 2;
 
         // 绘制槽位底框
-        this.ctx.fillStyle = 'rgba(139, 69, 19, 0.2)'; // 浅棕色半透明
+        this.ctx.fillStyle = UI_CONFIG.COLORS.SLOT_BG;
         this.ctx.fillRect(startX, this.slotY - 5, slotWidth, slotHeight);
 
-        this.ctx.strokeStyle = '#8B4513';
+        this.ctx.strokeStyle = UI_CONFIG.COLORS.SLOT_BORDER;
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(startX, this.slotY - 5, slotWidth, slotHeight);
 
@@ -285,10 +298,10 @@ export class GameScene {
         const startX = (this.screenWidth - slotWidth) / 2;
 
         // 绘制暂存区底框
-        this.ctx.fillStyle = 'rgba(70, 130, 180, 0.2)'; // 钢蓝色半透明
+        this.ctx.fillStyle = UI_CONFIG.COLORS.TEMP_BG;
         this.ctx.fillRect(startX, this.tempY - 5, slotWidth, slotHeight);
 
-        this.ctx.strokeStyle = '#4682B4';
+        this.ctx.strokeStyle = UI_CONFIG.COLORS.TEMP_BORDER;
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(startX, this.tempY - 5, slotWidth, slotHeight);
 
@@ -307,13 +320,13 @@ export class GameScene {
 
         this.propButtons.forEach(btn => {
             // 按钮背景
-            this.ctx.fillStyle = '#4CAF50';
+            this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_PRIMARY;
             this.ctx.beginPath();
-            this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, 5);
+            this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, UI_CONFIG.RADII.BUTTON);
             this.ctx.fill();
 
             // 按钮文字
-            this.ctx.fillStyle = '#FFFFFF';
+            this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_TEXT;
             this.ctx.font = '14px Arial';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
