@@ -1,0 +1,14 @@
+{
+  "name": "wx-game-sheep",
+  "version": "0.1.0",
+  "description": "类似羊了个羊的微信小游戏",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && esbuild game.ts --bundle --platform=browser --target=es2018 --outfile=game.js",
+    "dev": "esbuild game.ts --bundle --platform=browser --target=es2018 --outfile=game.js --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.4.0"
+  }
+}
