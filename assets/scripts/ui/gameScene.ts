@@ -195,13 +195,7 @@ export class GameScene {
     }
 
     public render() {
-        // 绘制背景渐变
-        const bgColors = this.gameManager.getTheme().bgColors;
-        const gradient = this.ctx.createLinearGradient(0, 0, 0, this.screenHeight);
-        gradient.addColorStop(0, bgColors[0]);
-        gradient.addColorStop(1, bgColors[1]);
-        this.ctx.fillStyle = gradient;
-        this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
+        this.drawBackground();
 
         const allCards = this.gameManager.getCards();
 
@@ -228,6 +222,48 @@ export class GameScene {
         this.drawAchievementNotifications();
     }
 
+    private drawBackground() {
+        const bgColors = this.gameManager.getTheme().bgColors;
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, this.screenHeight);
+        gradient.addColorStop(0, bgColors[0]);
+        gradient.addColorStop(1, bgColors[1]);
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
+
+        // 绘制一些背景装饰（如微弱的圆圈）
+        this.ctx.save();
+        this.ctx.globalAlpha = 0.05;
+        this.ctx.fillStyle = '#FFFFFF';
+
+        // 固定位置的装饰圆圈
+        const decos = [
+            { x: 50, y: 100, r: 80 },
+            { x: this.screenWidth - 80, y: 200, r: 120 },
+            { x: 100, y: this.screenHeight - 150, r: 100 },
+            { x: this.screenWidth - 100, y: this.screenHeight - 300, r: 60 },
+            { x: this.screenWidth / 2, y: this.screenHeight / 2, r: 200 },
+        ];
+
+        decos.forEach(d => {
+            this.ctx.beginPath();
+            this.ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+            this.ctx.fill();
+        });
+
+        // 绘制一些网格点
+        this.ctx.globalAlpha = 0.1;
+        const spacing = 40;
+        for (let ix = 0; ix < this.screenWidth; ix += spacing) {
+            for (let iy = 0; iy < this.screenHeight; iy += spacing) {
+                this.ctx.beginPath();
+                this.ctx.arc(ix, iy, 1, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
+        }
+
+        this.ctx.restore();
+    }
+
     private drawCard(card: ICard) {
         this.drawCardAt(card, card.x, card.y, card.isCovered);
     }
@@ -238,76 +274,158 @@ export class GameScene {
         const radius = UI_CONFIG.RADII.CARD;
         const w = card.width;
         const h = card.height;
+        const thickness = 4; // 3D 厚度
 
-        this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
-        this.ctx.shadowBlur = 6;
-        this.ctx.shadowOffsetY = 3;
+        // 1. 绘制卡牌侧边（厚度感）
+        this.ctx.fillStyle = isCovered ? '#616161' : '#E0E0E0';
+        this.ctx.beginPath();
+        this.ctx.roundRect(x, y + thickness, w, h, radius);
+        this.ctx.fill();
 
-        this.ctx.fillStyle = isCovered ? UI_CONFIG.COLORS.CARD_COVERED : UI_CONFIG.COLORS.CARD_WHITE;
+        // 2. 绘制卡牌主体投影
+        this.ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+        this.ctx.shadowBlur = 8;
+        this.ctx.shadowOffsetY = 4;
+
+        // 3. 绘制卡牌正面
+        const cardBg = isCovered ? UI_CONFIG.COLORS.CARD_COVERED : UI_CONFIG.COLORS.CARD_WHITE;
+        const gradient = this.ctx.createLinearGradient(x, y, x, y + h);
+        if (isCovered) {
+            gradient.addColorStop(0, '#9e9e9e');
+            gradient.addColorStop(1, '#757575');
+        } else {
+            gradient.addColorStop(0, '#ffffff');
+            gradient.addColorStop(1, '#f5f5f5');
+        }
+
+        this.ctx.fillStyle = gradient;
         this.ctx.beginPath();
         this.ctx.roundRect(x, y, w, h, radius);
         this.ctx.fill();
 
+        // 重置投影
         this.ctx.shadowColor = 'transparent';
+
+        // 4. 绘制边框
         this.ctx.strokeStyle = isCovered ? UI_CONFIG.COLORS.CARD_BORDER_COVERED : UI_CONFIG.COLORS.CARD_BORDER;
-        this.ctx.lineWidth = 2;
+        this.ctx.lineWidth = 1.5;
         this.ctx.stroke();
 
-        const innerMargin = 6;
-        this.ctx.fillStyle = isCovered ? '#757575' : this.getCardColor(card.type);
+        // 5. 绘制内部装饰区域
+        const innerMargin = 8;
+        const innerRadius = Math.max(0, radius - 2);
+        const innerColor = isCovered ? '#757575' : this.getCardColor(card.type);
+
+        // 内部区域渐变
+        const innerGradient = this.ctx.createLinearGradient(x + innerMargin, y + innerMargin, x + innerMargin, y + h - innerMargin);
+        innerGradient.addColorStop(0, innerColor);
+        innerGradient.addColorStop(1, this.adjustColor(innerColor, -20)); // 稍深一点
+
+        this.ctx.fillStyle = innerGradient;
         this.ctx.beginPath();
         this.ctx.roundRect(
             x + innerMargin,
             y + innerMargin,
             w - innerMargin * 2,
             h - innerMargin * 2,
-            radius - 2
+            innerRadius
         );
         this.ctx.fill();
 
+        // 6. 绘制图标 (Emoji)
         const emoji = this.emojis[card.type] || '?';
-        this.ctx.fillStyle = isCovered ? '#bdbdbd' : '#333333';
-        this.ctx.font = '36px Arial';
+        this.ctx.fillStyle = isCovered ? 'rgba(0,0,0,0.3)' : '#333333';
+        this.ctx.font = 'bold 36px Arial';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
-        this.ctx.fillText(emoji, x + w / 2, y + h / 2 + 4);
 
+        // 给 Emoji 增加一点光影感
+        if (!isCovered) {
+            this.ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
+            this.ctx.shadowBlur = 2;
+        }
+        this.ctx.fillText(emoji, x + w / 2, y + h / 2 + 2);
+        this.ctx.restore();
+
+        // 7. 遮挡阴影
         if (isCovered) {
-            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            this.ctx.save();
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
             this.ctx.beginPath();
             this.ctx.roundRect(x, y, w, h, radius);
             this.ctx.fill();
+            this.ctx.restore();
         }
 
+        // 8. 高亮效果（提示）
         if (card.highlighted) {
-            const blink = Math.floor(Date.now() / 500) % 2 === 0;
+            const blink = Math.floor(Date.now() / 400) % 2 === 0;
             if (blink) {
+                this.ctx.save();
                 this.ctx.strokeStyle = '#FFD700';
-                this.ctx.lineWidth = 3;
+                this.ctx.lineWidth = 4;
+                this.ctx.shadowColor = '#FFD700';
+                this.ctx.shadowBlur = 10;
                 this.ctx.beginPath();
-                this.ctx.roundRect(x, y, w, h, radius);
+                this.ctx.roundRect(x - 2, y - 2, w + 4, h + 4, radius + 2);
                 this.ctx.stroke();
+                this.ctx.restore();
             }
         }
+    }
 
-        this.ctx.restore();
+    /** 辅助函数：调整颜色亮度 */
+    private adjustColor(hex: string, amount: number): string {
+        let usePound = false;
+        if (hex[0] === "#") {
+            hex = hex.slice(1);
+            usePound = true;
+        }
+        const num = parseInt(hex, 16);
+        let r = (num >> 16) + amount;
+        if (r > 255) r = 255; else if (r < 0) r = 0;
+        let b = ((num >> 8) & 0x00FF) + amount;
+        if (b > 255) b = 255; else if (b < 0) b = 0;
+        let g = (num & 0x0000FF) + amount;
+        if (g > 255) g = 255; else if (g < 0) g = 0;
+        return (usePound ? "#" : "") + (g | (b << 8) | (r << 16)).toString(16).padStart(6, '0');
     }
 
     private drawSlot(slotCards: ICard[]) {
-        const slotWidth = GAME_CONFIG.MAX_SLOT_COUNT * (this.cardWidth + 2) + 10;
-        const slotHeight = this.cardHeight + 10;
+        const slotWidth = GAME_CONFIG.MAX_SLOT_COUNT * (this.cardWidth + 2) + 20;
+        const slotHeight = this.cardHeight + 20;
         const startX = (this.screenWidth - slotWidth) / 2;
+        const radius = UI_CONFIG.RADII.CONTAINER;
 
-        // 绘制槽位底框
+        this.ctx.save();
+
+        // 1. 绘制容器外发光
+        this.ctx.shadowColor = 'rgba(255, 255, 255, 0.2)';
+        this.ctx.shadowBlur = 10;
+
+        // 2. 绘制容器主体 (Glassmorphism)
         this.ctx.fillStyle = UI_CONFIG.COLORS.SLOT_BG;
-        this.ctx.fillRect(startX, this.slotY - 5, slotWidth, slotHeight);
+        this.ctx.beginPath();
+        this.ctx.roundRect(startX, this.slotY - 10, slotWidth, slotHeight, radius);
+        this.ctx.fill();
 
+        // 3. 绘制容器边框
+        this.ctx.shadowColor = 'transparent';
         this.ctx.strokeStyle = UI_CONFIG.COLORS.SLOT_BORDER;
         this.ctx.lineWidth = 2;
-        this.ctx.strokeRect(startX, this.slotY - 5, slotWidth, slotHeight);
+        this.ctx.stroke();
+
+        // 4. 绘制内部阴影效果 (模拟凹陷)
+        this.ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+        this.ctx.lineWidth = 1;
+        this.ctx.beginPath();
+        this.ctx.roundRect(startX + 2, this.slotY - 8, slotWidth - 4, slotHeight - 4, radius - 2);
+        this.ctx.stroke();
+
+        this.ctx.restore();
 
         slotCards.forEach((card, index) => {
-            const drawX = startX + 5 + index * (this.cardWidth + 2);
+            const drawX = startX + 10 + index * (this.cardWidth + 2);
             this.drawCardAt(card, drawX, this.slotY, false);
         });
     }
@@ -315,20 +433,28 @@ export class GameScene {
     private drawTempStorage(tempCards: ICard[]) {
         // 暂存区最多3个位置
         const maxTempCount = 3;
-        const slotWidth = maxTempCount * (this.cardWidth + 2) + 10;
-        const slotHeight = this.cardHeight + 10;
+        const slotWidth = maxTempCount * (this.cardWidth + 2) + 20;
+        const slotHeight = this.cardHeight + 20;
         const startX = (this.screenWidth - slotWidth) / 2;
+        const radius = UI_CONFIG.RADII.CONTAINER;
 
-        // 绘制暂存区底框
+        this.ctx.save();
+
+        // 1. 绘制容器主体
         this.ctx.fillStyle = UI_CONFIG.COLORS.TEMP_BG;
-        this.ctx.fillRect(startX, this.tempY - 5, slotWidth, slotHeight);
+        this.ctx.beginPath();
+        this.ctx.roundRect(startX, this.tempY - 10, slotWidth, slotHeight, radius);
+        this.ctx.fill();
 
+        // 2. 绘制容器边框
         this.ctx.strokeStyle = UI_CONFIG.COLORS.TEMP_BORDER;
         this.ctx.lineWidth = 2;
-        this.ctx.strokeRect(startX, this.tempY - 5, slotWidth, slotHeight);
+        this.ctx.stroke();
+
+        this.ctx.restore();
 
         tempCards.forEach((card, index) => {
-            const drawX = startX + 5 + index * (this.cardWidth + 2);
+            const drawX = startX + 10 + index * (this.cardWidth + 2);
             this.drawCardAt(card, drawX, this.tempY, false);
         });
     }
@@ -337,35 +463,59 @@ export class GameScene {
         const propsCount = this.gameManager.getProps();
 
         this.propButtons.forEach(btn => {
-            this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_PRIMARY;
+            this.ctx.save();
+
+            // 1. 按钮投影
+            this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+            this.ctx.shadowBlur = 6;
+            this.ctx.shadowOffsetY = 3;
+
+            // 2. 按钮渐变背景
+            const gradient = this.ctx.createLinearGradient(btn.x, btn.y, btn.x, btn.y + btn.height);
+            if (btn.id === 'restart') {
+                gradient.addColorStop(0, '#FF7043');
+                gradient.addColorStop(1, '#F4511E');
+            } else {
+                gradient.addColorStop(0, '#66BB6A');
+                gradient.addColorStop(1, '#43A047');
+            }
+
+            this.ctx.fillStyle = gradient;
             this.ctx.beginPath();
             this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, UI_CONFIG.RADII.BUTTON);
             this.ctx.fill();
 
-            if (btn.id === 'restart') {
-                this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_TEXT;
-                this.ctx.font = '14px Arial';
-                this.ctx.textAlign = 'center';
-                this.ctx.textBaseline = 'middle';
-                this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2);
-                return;
-            }
+            // 3. 按钮边框 (高光)
+            this.ctx.shadowColor = 'transparent';
+            this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            this.ctx.lineWidth = 1.5;
+            this.ctx.stroke();
 
+            // 4. 按钮文字
             this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_TEXT;
-            this.ctx.font = '14px Arial';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2 - 5);
 
-            let count = 0;
-            if (btn.id === 'shuffle') count = propsCount.shuffle;
-            if (btn.id === 'undo') count = propsCount.undo;
-            if (btn.id === 'remove') count = propsCount.remove;
-            if (btn.id === 'hint') count = propsCount.hint;
-            if (btn.id === 'freeze') count = propsCount.freeze;
+            if (btn.id === 'restart') {
+                this.ctx.font = 'bold 14px Arial';
+                this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2);
+            } else {
+                this.ctx.font = 'bold 15px Arial';
+                this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2 - 7);
 
-            this.ctx.font = '12px Arial';
-            this.ctx.fillText(`剩余: ${count}`, btn.x + btn.width / 2, btn.y + btn.height / 2 + 10);
+                let count = 0;
+                if (btn.id === 'shuffle') count = propsCount.shuffle;
+                if (btn.id === 'undo') count = propsCount.undo;
+                if (btn.id === 'remove') count = propsCount.remove;
+                if (btn.id === 'hint') count = propsCount.hint;
+                if (btn.id === 'freeze') count = propsCount.freeze;
+
+                this.ctx.font = '11px Arial';
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                this.ctx.fillText(`剩余: ${count}`, btn.x + btn.width / 2, btn.y + btn.height / 2 + 10);
+            }
+
+            this.ctx.restore();
         });
     }
 
@@ -375,52 +525,84 @@ export class GameScene {
         const level = this.gameManager.getCurrentLevel();
         const theme = this.gameManager.getTheme();
 
+        this.ctx.save();
         const isDark = this.isDarkBg(theme.bgColors);
-        this.ctx.fillStyle = isDark ? '#FFFFFF' : '#333333';
-        this.ctx.font = 'bold 20px Arial';
+        const textColor = isDark ? '#FFFFFF' : '#333333';
+
+        // 1. 关卡名称和编号
+        this.ctx.fillStyle = textColor;
+        this.ctx.shadowColor = isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)';
+        this.ctx.shadowBlur = 4;
+
+        this.ctx.font = 'bold 18px Arial';
         this.ctx.textAlign = 'left';
         this.ctx.textBaseline = 'top';
-        this.ctx.fillText(theme.name, 20, 15);
+        this.ctx.fillText(theme.name, 25, 20);
 
-        this.ctx.font = 'bold 24px Arial';
-        this.ctx.fillText(`关卡: ${level}`, 20, 40);
+        this.ctx.font = 'bold 32px Arial';
+        this.ctx.fillText(`LEVEL ${level}`, 25, 45);
 
-        this.ctx.font = '20px Arial';
-        this.ctx.fillText(`剩余卡牌: ${mapCards.length}`, 20, 75);
+        // 2. 剩余卡牌数 (增加一个小图标感)
+        this.ctx.font = '16px Arial';
+        this.ctx.fillStyle = isDark ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.6)';
+        this.ctx.fillText(`🎴 剩余卡牌: ${mapCards.length}`, 25, 85);
 
+        // 3. 挑战状态
         const challengeState = this.gameManager.getChallengeState();
-        if (challengeState.mode === ChallengeMode.TIMED) {
-            if (challengeState.isFrozen && challengeState.freezeEndAt > Date.now()) {
-                const sec = Math.max(0, Math.ceil((challengeState.freezeEndAt - Date.now()) / 1000));
-                this.ctx.fillStyle = '#2196F3';
-                this.ctx.font = 'bold 20px Arial';
-                this.ctx.textAlign = 'center';
-                this.ctx.fillText(`❄️ 冻结中 ${sec}s`, this.screenWidth / 2, 20);
-            } else {
-                this.ctx.fillStyle = '#F44336';
-                this.ctx.font = 'bold 20px Arial';
-                this.ctx.textAlign = 'center';
-                this.ctx.fillText(`⏱ 剩余: ${challengeState.timeRemaining}s`, this.screenWidth / 2, 20);
-            }
-        } else if (challengeState.mode === ChallengeMode.STEPPED) {
-            this.ctx.fillStyle = '#FF9800';
-            this.ctx.font = 'bold 20px Arial';
+        if (challengeState.mode !== ChallengeMode.NONE) {
             this.ctx.textAlign = 'center';
-            this.ctx.fillText(`👣 剩余步数: ${challengeState.stepsRemaining}`, this.screenWidth / 2, 20);
+            this.ctx.textBaseline = 'top';
+
+            // 绘制一个半透明的背景框给倒计时
+            const timerWidth = 140;
+            const timerHeight = 36;
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            this.ctx.beginPath();
+            this.ctx.roundRect((this.screenWidth - timerWidth) / 2, 15, timerWidth, timerHeight, 18);
+            this.ctx.fill();
+
+            if (challengeState.mode === ChallengeMode.TIMED) {
+                if (challengeState.isFrozen && challengeState.freezeEndAt > Date.now()) {
+                    const sec = Math.max(0, Math.ceil((challengeState.freezeEndAt - Date.now()) / 1000));
+                    this.ctx.fillStyle = '#4FC3F7';
+                    this.ctx.font = 'bold 18px Arial';
+                    this.ctx.fillText(`❄️ 冻结 ${sec}s`, this.screenWidth / 2, 23);
+                } else {
+                    const isLowTime = challengeState.timeRemaining <= 10;
+                    this.ctx.fillStyle = isLowTime ? '#FF5252' : '#FFFFFF';
+                    this.ctx.font = 'bold 20px Arial';
+                    this.ctx.fillText(`⏱ ${challengeState.timeRemaining}s`, this.screenWidth / 2, 21);
+                }
+            } else if (challengeState.mode === ChallengeMode.STEPPED) {
+                this.ctx.fillStyle = '#FFB74D';
+                this.ctx.font = 'bold 18px Arial';
+                this.ctx.fillText(`👣 步数: ${challengeState.stepsRemaining}`, this.screenWidth / 2, 23);
+            }
         }
 
+        // 4. 游戏结束状态
         const state = this.gameManager.getState();
         if (state === GameState.SUCCESS || state === GameState.FAILED) {
-            this.ctx.fillStyle = state === GameState.SUCCESS ? '#4CAF50' : '#F44336';
-            this.ctx.font = 'bold 48px Arial';
+            // 绘制全屏半透明遮罩
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
+
+            this.ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            this.ctx.shadowBlur = 15;
+            this.ctx.fillStyle = state === GameState.SUCCESS ? '#81C784' : '#E57373';
+            this.ctx.font = 'bold 54px Arial';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(
-                state === GameState.SUCCESS ? '关卡通过！' : '游戏结束！',
-                this.screenWidth / 2,
-                this.screenHeight / 2 - 100
-            );
+
+            const text = state === GameState.SUCCESS ? 'MISSION CLEAR' : 'GAME OVER';
+            this.ctx.fillText(text, this.screenWidth / 2, this.screenHeight / 2 - 100);
+
+            this.ctx.font = '24px Arial';
+            this.ctx.fillStyle = '#FFFFFF';
+            this.ctx.fillText('点击上方重开按钮再次挑战', this.screenWidth / 2, this.screenHeight / 2 - 30);
         }
+
+        this.ctx.restore();
     }
 
     /** 判断背景色是否为深色，用于决定文字颜色 */

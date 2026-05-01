@@ -243,16 +243,17 @@ export const UI_CONFIG = {
         CARD_COVERED: '#9e9e9e',
         CARD_BORDER: '#e0e0e0',
         CARD_BORDER_COVERED: '#757575',
-        SLOT_BG: 'rgba(139, 69, 19, 0.2)',
-        SLOT_BORDER: '#8B4513',
-        TEMP_BG: 'rgba(70, 130, 180, 0.2)',
-        TEMP_BORDER: '#4682B4',
+        SLOT_BG: 'rgba(255, 255, 255, 0.15)',
+        SLOT_BORDER: 'rgba(255, 255, 255, 0.3)',
+        TEMP_BG: 'rgba(255, 255, 255, 0.1)',
+        TEMP_BORDER: 'rgba(255, 255, 255, 0.2)',
         BTN_PRIMARY: '#4CAF50',
         BTN_TEXT: '#FFFFFF',
     },
     /** 尺寸与半径 */
     RADII: {
-        CARD: 8,
-        BUTTON: 5,
+        CARD: 10,
+        BUTTON: 12,
+        CONTAINER: 15,
     },
 };
