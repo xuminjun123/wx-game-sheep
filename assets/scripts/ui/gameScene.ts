@@ -1,17 +1,29 @@
 import { GameManager } from '../core/gameManager';
-import { ICard, CardState, GAME_CONFIG, CardType } from '../utils/types';
+import { ICard, CardState, GAME_CONFIG, CardType, GameState } from '../utils/types';
+
+interface IButton {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    text: string;
+}
 
 export class GameScene {
     private ctx: CanvasRenderingContext2D;
     private gameManager: GameManager;
     private screenWidth: number;
     private screenHeight: number;
-    
+
     // 渲染参数
     private cardWidth = GAME_CONFIG.CARD_SIZE.width;
     private cardHeight = GAME_CONFIG.CARD_SIZE.height;
     private slotY: number = 0;
-    
+    private tempY: number = 0;
+
+    private propButtons: IButton[] = [];
+
     private colors: Record<number, string> = {
         [CardType.SHEEP]: '#FFB6C1',
         [CardType.GRASS]: '#90EE90',
@@ -35,33 +47,106 @@ export class GameScene {
         [CardType.MUSHROOM]: '#8B4513',
     };
 
+    private emojis: Record<number, string> = {
+        [CardType.SHEEP]: '🐑',
+        [CardType.GRASS]: '🌿',
+        [CardType.WOLF]: '🐺',
+        [CardType.CARROT]: '🥕',
+        [CardType.FLOWER]: '🌸',
+        [CardType.TREE]: '🌳',
+        [CardType.CLOUD]: '☁️',
+        [CardType.SUN]: '☀️',
+        [CardType.MOON]: '🌙',
+        [CardType.STAR]: '⭐',
+        [CardType.HEART]: '❤️',
+        [CardType.DIAMOND]: '💎',
+        [CardType.BELL]: '🔔',
+        [CardType.FIRE]: '🔥',
+        [CardType.LEAF]: '🍂',
+        [CardType.SNOW]: '❄️',
+        [CardType.COIN]: '💰',
+        [CardType.CROWN]: '👑',
+        [CardType.GIFT]: '🎁',
+        [CardType.MUSHROOM]: '🍄',
+    };
+
     constructor(gameManager: GameManager) {
         this.ctx = canvas.getContext('2d')!;
         this.gameManager = gameManager;
         this.screenWidth = canvas.width;
         this.screenHeight = canvas.height;
-        
+
         // 槽位在屏幕底部上方一点
         this.slotY = this.screenHeight - this.cardHeight - 40;
+
+        // 暂存区在槽位上方
+        this.tempY = this.slotY - this.cardHeight - 20;
+
+        // 道具按钮在暂存区上方
+        this.initPropButtons();
 
         this.initTouchEvents();
     }
 
+    private initPropButtons() {
+        const btnWidth = 80;
+        const btnHeight = 40;
+        const gap = 20;
+        const totalWidth = btnWidth * 3 + gap * 2;
+        const startX = (this.screenWidth - totalWidth) / 2;
+        const startY = this.tempY - btnHeight - 20;
+
+        this.propButtons = [
+            { id: 'shuffle', x: startX, y: startY, width: btnWidth, height: btnHeight, text: '🔀 洗牌' },
+            { id: 'undo', x: startX + btnWidth + gap, y: startY, width: btnWidth, height: btnHeight, text: '↩️ 撤回' },
+            { id: 'remove', x: startX + (btnWidth + gap) * 2, y: startY, width: btnWidth, height: btnHeight, text: '⬆️ 移出' },
+        ];
+    }
+
+    private touchHandler!: (res: any) => void;
+
     private initTouchEvents() {
-        wx.onTouchStart((res: any) => {
+        this.touchHandler = (res: any) => {
             if (!res.touches || res.touches.length === 0) return;
             const touch = res.touches[0];
             const x = touch.clientX;
             const y = touch.clientY;
 
             this.handleClick(x, y);
-        });
+        };
+        wx.onTouchStart(this.touchHandler);
+    }
+
+    public destroy() {
+        if (typeof wx !== 'undefined' && wx.offTouchStart) {
+            wx.offTouchStart(this.touchHandler);
+        }
     }
 
     private handleClick(x: number, y: number) {
-        // 1. 检查道具点击 (这里先省略具体按钮判断，只写基本逻辑，可以后续加上按钮区域判断)
-        // 2. 检查卡牌点击 (从顶层到底层遍历)
+        // 1. 检查道具点击
+        for (const btn of this.propButtons) {
+            if (x >= btn.x && x <= btn.x + btn.width &&
+                y >= btn.y && y <= btn.y + btn.height) {
+                if (btn.id === 'shuffle') this.gameManager.useShuffle();
+                if (btn.id === 'undo') this.gameManager.useUndo();
+                if (btn.id === 'remove') this.gameManager.useRemove();
+                return;
+            }
+        }
+
         const allCards = this.gameManager.getCards();
+
+        // 2. 检查暂存区卡牌点击
+        const tempCards = allCards.filter(c => c.state === CardState.TEMP);
+        for (const card of tempCards) {
+            if (this.isPointInCard(x, y, card)) {
+                this.gameManager.onCardClick(card.uuid);
+                return;
+            }
+        }
+
+        // 3. 检查地图卡牌点击 (从顶层到底层遍历)
         // 过滤出在地图上的卡牌，按层级从高到低排序
         const mapCards = allCards
             .filter(c => c.state === CardState.MAP)
@@ -77,7 +162,7 @@ export class GameScene {
 
     private isPointInCard(x: number, y: number, card: ICard): boolean {
         return x >= card.x && x <= card.x + card.width &&
-               y >= card.y && y <= card.y + card.height;
+            y >= card.y && y <= card.y + card.height;
     }
 
     // 随机生成足够多的颜色以应对高等级
@@ -97,59 +182,66 @@ export class GameScene {
         this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
 
         const allCards = this.gameManager.getCards();
-        
+
         // 1. 渲染地图上的卡牌 (按层级从低到高绘制，保证上层遮挡下层)
         const mapCards = allCards
             .filter(c => c.state === CardState.MAP)
             .sort((a, b) => a.layer - b.layer);
-            
+
         mapCards.forEach(card => this.drawCard(card));
 
         // 2. 渲染槽位
         this.drawSlot(allCards.filter(c => c.state === CardState.SLOT));
-        
-        // 3. 渲染UI文字信息
+
+        // 3. 渲染暂存区
+        this.drawTempStorage(allCards.filter(c => c.state === CardState.TEMP));
+
+        // 4. 渲染道具按钮
+        this.drawProps();
+
+        // 5. 渲染UI文字信息
         this.drawUI();
     }
 
     private drawCard(card: ICard) {
         this.ctx.save();
-        
+
         // 绘制卡牌底色
         this.ctx.fillStyle = card.isCovered ? '#888888' : '#ffffff';
         // 添加阴影效果
         this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
         this.ctx.shadowBlur = 4;
         this.ctx.shadowOffsetY = 2;
-        
+
         this.ctx.fillRect(card.x, card.y, card.width, card.height);
-        
+
         // 绘制边框
         this.ctx.strokeStyle = '#cccccc';
         this.ctx.lineWidth = 1;
         this.ctx.strokeRect(card.x, card.y, card.width, card.height);
-        
+
         // 清除阴影，绘制内部图案
         this.ctx.shadowColor = 'transparent';
-        
+
         const innerMargin = 5;
         this.ctx.fillStyle = card.isCovered ? '#555555' : this.getCardColor(card.type);
         this.ctx.fillRect(
-            card.x + innerMargin, 
-            card.y + innerMargin, 
-            card.width - innerMargin * 2, 
+            card.x + innerMargin,
+            card.y + innerMargin,
+            card.width - innerMargin * 2,
             card.height - innerMargin * 2
         );
 
         // 绘制图案文字(代替真实图案)
+        const emoji = this.emojis[card.type] || '?';
         this.ctx.fillStyle = card.isCovered ? '#aaaaaa' : '#333333';
-        this.ctx.font = 'bold 20px Arial';
+        this.ctx.font = '36px Arial';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText(
-            card.type.toString(), 
-            card.x + card.width / 2, 
-            card.y + card.height / 2
+            emoji,
+            card.x + card.width / 2,
+            card.y + card.height / 2 + 4
         );
 
         // 如果被遮挡，绘制半透明黑底
@@ -165,11 +257,11 @@ export class GameScene {
         const slotWidth = GAME_CONFIG.MAX_SLOT_COUNT * (this.cardWidth + 2) + 10;
         const slotHeight = this.cardHeight + 10;
         const startX = (this.screenWidth - slotWidth) / 2;
-        
+
         // 绘制槽位底框
         this.ctx.fillStyle = 'rgba(139, 69, 19, 0.2)'; // 浅棕色半透明
         this.ctx.fillRect(startX, this.slotY - 5, slotWidth, slotHeight);
-        
+
         this.ctx.strokeStyle = '#8B4513';
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(startX, this.slotY - 5, slotWidth, slotHeight);
@@ -177,25 +269,93 @@ export class GameScene {
         // 绘制槽位内的卡牌
         // 按实际排序后的索引渲染位置
         slotCards.forEach((card, index) => {
-            const displayX = startX + 5 + index * (this.cardWidth + 2);
-            const displayY = this.slotY;
-            
-            // 创建一个临时对象用于渲染
-            const renderCard: ICard = {
-                ...card,
-                x: displayX,
-                y: displayY,
-                isCovered: false // 槽位内的卡牌绝不被遮挡
-            };
-            this.drawCard(renderCard);
+            card.x = startX + 5 + index * (this.cardWidth + 2);
+            card.y = this.slotY;
+            card.isCovered = false; // 槽位内的卡牌绝不被遮挡
+
+            this.drawCard(card);
+        });
+    }
+
+    private drawTempStorage(tempCards: ICard[]) {
+        // 暂存区最多3个位置
+        const maxTempCount = 3;
+        const slotWidth = maxTempCount * (this.cardWidth + 2) + 10;
+        const slotHeight = this.cardHeight + 10;
+        const startX = (this.screenWidth - slotWidth) / 2;
+
+        // 绘制暂存区底框
+        this.ctx.fillStyle = 'rgba(70, 130, 180, 0.2)'; // 钢蓝色半透明
+        this.ctx.fillRect(startX, this.tempY - 5, slotWidth, slotHeight);
+
+        this.ctx.strokeStyle = '#4682B4';
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeRect(startX, this.tempY - 5, slotWidth, slotHeight);
+
+        // 绘制暂存区内的卡牌
+        tempCards.forEach((card, index) => {
+            card.x = startX + 5 + index * (this.cardWidth + 2);
+            card.y = this.tempY;
+            card.isCovered = false;
+
+            this.drawCard(card);
+        });
+    }
+
+    private drawProps() {
+        const propsCount = this.gameManager.getProps();
+
+        this.propButtons.forEach(btn => {
+            // 按钮背景
+            this.ctx.fillStyle = '#4CAF50';
+            this.ctx.beginPath();
+            this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, 5);
+            this.ctx.fill();
+
+            // 按钮文字
+            this.ctx.fillStyle = '#FFFFFF';
+            this.ctx.font = '14px Arial';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2 - 5);
+
+            // 剩余次数
+            let count = 0;
+            if (btn.id === 'shuffle') count = propsCount.shuffle;
+            if (btn.id === 'undo') count = propsCount.undo;
+            if (btn.id === 'remove') count = propsCount.remove;
+
+            this.ctx.font = '12px Arial';
+            this.ctx.fillText(`剩余: ${count}`, btn.x + btn.width / 2, btn.y + btn.height / 2 + 10);
         });
     }
 
     private drawUI() {
+        const allCards = this.gameManager.getCards();
+        const mapCards = allCards.filter(c => c.state === CardState.MAP);
+        const level = this.gameManager.getCurrentLevel();
+
         this.ctx.fillStyle = '#333';
-        this.ctx.font = '20px Arial';
+        this.ctx.font = 'bold 24px Arial';
         this.ctx.textAlign = 'left';
         this.ctx.textBaseline = 'top';
-        this.ctx.fillText(`状态: ${this.gameManager.getState()}`, 10, 30);
+        this.ctx.fillText(`关卡: ${level}`, 20, 40);
+
+        this.ctx.font = '20px Arial';
+        this.ctx.fillText(`剩余卡牌: ${mapCards.length}`, 20, 80);
+
+        // 游戏状态如果在成功/失败，居中显示大字
+        const state = this.gameManager.getState();
+        if (state === GameState.SUCCESS || state === GameState.FAILED) {
+            this.ctx.fillStyle = state === GameState.SUCCESS ? '#4CAF50' : '#F44336';
+            this.ctx.font = 'bold 48px Arial';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(
+                state === GameState.SUCCESS ? '关卡通过！' : '游戏结束！',
+                this.screenWidth / 2,
+                this.screenHeight / 2 - 100
+            );
+        }
     }
 }

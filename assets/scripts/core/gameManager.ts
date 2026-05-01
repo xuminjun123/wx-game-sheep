@@ -98,6 +98,7 @@ export class GameManager {
     public startLevel(level: number = 1): void {
         this.currentLevel = level;
         this.slotManager.reset();
+        this.resetProps();
         this.cards = [];
 
         const config = getLevelConfig(this.currentLevel);
@@ -127,7 +128,6 @@ export class GameManager {
         }
 
         if (this.slotManager.isFull()) {
-            this.setState(GameState.FAILED);
             return false;
         }
 

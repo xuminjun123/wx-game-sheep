@@ -24,12 +24,14 @@ class Main {
             onStateChange: (state) => {
                 this.gameScene.render(); // 触发渲染
                 if (state === 'success') {
+                    const nextLevel = this.gameManager.getCurrentLevel() + 1;
+                    WechatUtils.setStorage('saved_level', nextLevel);
                     WechatUtils.showModal('恭喜', '你通过了本关！', true, () => {
-                        this.gameManager.startLevel(2);
+                        this.gameManager.startLevel(nextLevel);
                     });
                 } else if (state === 'failed') {
                     WechatUtils.showModal('失败', '槽位已满，游戏结束！', true, () => {
-                        this.gameManager.startLevel(1);
+                        this.gameManager.startLevel(this.gameManager.getCurrentLevel());
                     });
                 }
             },
@@ -37,8 +39,9 @@ class Main {
             onSlotsChange: () => this.gameScene.render()
         });
 
-        // 开始第一关
-        this.gameManager.startLevel(1);
+        // 开始关卡
+        const savedLevel = WechatUtils.getStorage<number>('saved_level') || 1;
+        this.gameManager.startLevel(savedLevel);
     }
 }
 

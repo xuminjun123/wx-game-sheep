@@ -1,4 +1,5 @@
 import { ICard, CardType, CardState, ILevelConfig, GAME_CONFIG } from '../utils/types';
+import { ArrayUtils } from '../utils/helpers';
 
 /**
  * 生成唯一 ID
@@ -6,20 +7,6 @@ import { ICard, CardType, CardState, ILevelConfig, GAME_CONFIG } from '../utils/
  */
 function generateUUID(): string {
     return 'card_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
-}
-
-/**
- * Fisher-Yates 洗牌算法
- * @param arr 待洗牌数组
- * @returns 洗牌后的新数组
- */
-function shuffleArray<T>(arr: T[]): T[] {
-    const result = [...arr];
-    for (let i = result.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [result[i], result[j]] = [result[j], result[i]];
-    }
-    return result;
 }
 
 /**
@@ -78,7 +65,7 @@ export function generateLevel(config: ILevelConfig): ICard[] {
         }
     }
 
-    const shuffledTypes = shuffleArray(typePool);
+    const shuffledTypes = ArrayUtils.shuffle(typePool);
 
     const { width, height } = GAME_CONFIG.CARD_SIZE;
     const offsetX = GAME_CONFIG.LAYER_OFFSET.x;
@@ -116,7 +103,7 @@ export function generateLevel(config: ILevelConfig): ICard[] {
  */
 export function shuffleUncovedCards(cards: ICard[]): void {
     const uncovedCards = cards.filter(c => c.state === CardState.MAP && !c.isCovered);
-    const types = shuffleArray(uncovedCards.map(c => c.type));
+    const types = ArrayUtils.shuffle(uncovedCards.map(c => c.type));
 
     uncovedCards.forEach((card, index) => {
         card.type = types[index];

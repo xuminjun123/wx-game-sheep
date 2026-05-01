@@ -2,6 +2,7 @@ import { ICard, CardState, GAME_CONFIG } from '../utils/types';
 
 interface UndoRecord {
     card: ICard;
+    originalState: CardState;
     beforeSlots: ICard[];
     beforeTemp: ICard[];
 }
