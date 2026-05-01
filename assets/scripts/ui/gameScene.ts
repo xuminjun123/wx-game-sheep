@@ -1,5 +1,6 @@
 import { GameManager } from '../core/gameManager';
 import { ICard, CardState, GAME_CONFIG, CardType, GameState, UI_CONFIG, ChallengeMode, AchievementType } from '../utils/types';
+import { WechatUtils } from '../utils/helpers';
 
 interface IButton {
     id: string;
@@ -15,12 +16,14 @@ export class GameScene {
     private gameManager: GameManager;
     private screenWidth: number;
     private screenHeight: number;
+    private safeArea: { top: number; bottom: number; left: number; right: number; width: number; height: number };
 
     // 渲染参数
     private cardWidth = GAME_CONFIG.CARD_SIZE.width;
     private cardHeight = GAME_CONFIG.CARD_SIZE.height;
     private slotY: number = 0;
     private tempY: number = 0;
+    private topUIOffset: number = 20; // 顶部 UI 基础偏移
 
     private propButtons: IButton[] = [];
     private lastClickTime = 0;
@@ -73,14 +76,20 @@ export class GameScene {
         [CardType.MUSHROOM]: '🍄',
     };
 
-    constructor(gameManager: GameManager) {
+    constructor(gameManager: GameManager, canvas: WxCanvas) {
         this.ctx = canvas.getContext('2d')!;
         this.gameManager = gameManager;
-        this.screenWidth = canvas.width;
-        this.screenHeight = canvas.height;
 
-        // 槽位在屏幕底部上方一点
-        this.slotY = this.screenHeight - this.cardHeight - 40;
+        const sysInfo = WechatUtils.getSystemInfo();
+        this.screenWidth = sysInfo.screenWidth;
+        this.screenHeight = sysInfo.screenHeight;
+        this.safeArea = sysInfo.safeArea;
+
+        // 顶部 UI 偏移：根据安全区域顶部调整，至少保留 20 像素
+        this.topUIOffset = Math.max(20, this.safeArea.top);
+
+        // 槽位在安全区域底部上方 40 像素，避免被底部 Home 条遮挡
+        this.slotY = this.safeArea.bottom - this.cardHeight - 20;
 
         // 暂存区在槽位上方
         this.tempY = this.slotY - this.cardHeight - 20;
@@ -109,7 +118,7 @@ export class GameScene {
             { id: 'remove', x: row1StartX + (btnWidth + gap) * 2, y: row1Y, width: btnWidth, height: btnHeight, text: '⬆️ 移出' },
             { id: 'hint', x: row2StartX, y: row2Y, width: btnWidth, height: btnHeight, text: '💡 提示' },
             { id: 'freeze', x: row2StartX + btnWidth + gap, y: row2Y, width: btnWidth, height: btnHeight, text: '❄️ 冻结' },
-            { id: 'restart', x: this.screenWidth - 100, y: 40, width: 80, height: 36, text: '🔄 重开' },
+            { id: 'restart', x: this.screenWidth - 100, y: this.topUIOffset + 20, width: 80, height: 36, text: '🔄 重开' },
         ];
     }
 
@@ -279,7 +288,7 @@ export class GameScene {
         // 1. 绘制卡牌侧边（厚度感）
         this.ctx.fillStyle = isCovered ? '#616161' : '#E0E0E0';
         this.ctx.beginPath();
-        this.ctx.roundRect(x, y + thickness, w, h, radius);
+        this.ctx.roundRect(x, y + thickness, w, h, [radius]);
         this.ctx.fill();
 
         // 2. 绘制卡牌主体投影
@@ -300,7 +309,7 @@ export class GameScene {
 
         this.ctx.fillStyle = gradient;
         this.ctx.beginPath();
-        this.ctx.roundRect(x, y, w, h, radius);
+        this.ctx.roundRect(x, y, w, h, [radius]);
         this.ctx.fill();
 
         // 重置投影
@@ -328,7 +337,7 @@ export class GameScene {
             y + innerMargin,
             w - innerMargin * 2,
             h - innerMargin * 2,
-            innerRadius
+            [innerRadius]
         );
         this.ctx.fill();
 
@@ -352,7 +361,7 @@ export class GameScene {
             this.ctx.save();
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
             this.ctx.beginPath();
-            this.ctx.roundRect(x, y, w, h, radius);
+            this.ctx.roundRect(x, y, w, h, [radius]);
             this.ctx.fill();
             this.ctx.restore();
         }
@@ -367,7 +376,7 @@ export class GameScene {
                 this.ctx.shadowColor = '#FFD700';
                 this.ctx.shadowBlur = 10;
                 this.ctx.beginPath();
-                this.ctx.roundRect(x - 2, y - 2, w + 4, h + 4, radius + 2);
+                this.ctx.roundRect(x - 2, y - 2, w + 4, h + 4, [radius + 2]);
                 this.ctx.stroke();
                 this.ctx.restore();
             }
@@ -406,7 +415,7 @@ export class GameScene {
         // 2. 绘制容器主体 (Glassmorphism)
         this.ctx.fillStyle = UI_CONFIG.COLORS.SLOT_BG;
         this.ctx.beginPath();
-        this.ctx.roundRect(startX, this.slotY - 10, slotWidth, slotHeight, radius);
+        this.ctx.roundRect(startX, this.slotY - 10, slotWidth, slotHeight, [radius]);
         this.ctx.fill();
 
         // 3. 绘制容器边框
@@ -419,7 +428,7 @@ export class GameScene {
         this.ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
         this.ctx.lineWidth = 1;
         this.ctx.beginPath();
-        this.ctx.roundRect(startX + 2, this.slotY - 8, slotWidth - 4, slotHeight - 4, radius - 2);
+        this.ctx.roundRect(startX + 2, this.slotY - 8, slotWidth - 4, slotHeight - 4, [radius - 2]);
         this.ctx.stroke();
 
         this.ctx.restore();
@@ -443,7 +452,7 @@ export class GameScene {
         // 1. 绘制容器主体
         this.ctx.fillStyle = UI_CONFIG.COLORS.TEMP_BG;
         this.ctx.beginPath();
-        this.ctx.roundRect(startX, this.tempY - 10, slotWidth, slotHeight, radius);
+        this.ctx.roundRect(startX, this.tempY - 10, slotWidth, slotHeight, [radius]);
         this.ctx.fill();
 
         // 2. 绘制容器边框
@@ -482,7 +491,7 @@ export class GameScene {
 
             this.ctx.fillStyle = gradient;
             this.ctx.beginPath();
-            this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, UI_CONFIG.RADII.BUTTON);
+            this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, [UI_CONFIG.RADII.BUTTON]);
             this.ctx.fill();
 
             // 3. 按钮边框 (高光)
@@ -537,15 +546,15 @@ export class GameScene {
         this.ctx.font = 'bold 18px Arial';
         this.ctx.textAlign = 'left';
         this.ctx.textBaseline = 'top';
-        this.ctx.fillText(theme.name, 25, 20);
+        this.ctx.fillText(theme.name, 25, this.topUIOffset);
 
         this.ctx.font = 'bold 32px Arial';
-        this.ctx.fillText(`LEVEL ${level}`, 25, 45);
+        this.ctx.fillText(`LEVEL ${level}`, 25, this.topUIOffset + 25);
 
         // 2. 剩余卡牌数 (增加一个小图标感)
         this.ctx.font = '16px Arial';
         this.ctx.fillStyle = isDark ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.6)';
-        this.ctx.fillText(`🎴 剩余卡牌: ${mapCards.length}`, 25, 85);
+        this.ctx.fillText(`🎴 剩余卡牌: ${mapCards.length}`, 25, this.topUIOffset + 65);
 
         // 3. 挑战状态
         const challengeState = this.gameManager.getChallengeState();
@@ -558,7 +567,7 @@ export class GameScene {
             const timerHeight = 36;
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
             this.ctx.beginPath();
-            this.ctx.roundRect((this.screenWidth - timerWidth) / 2, 15, timerWidth, timerHeight, 18);
+            this.ctx.roundRect((this.screenWidth - timerWidth) / 2, this.topUIOffset - 5, timerWidth, timerHeight, [18]);
             this.ctx.fill();
 
             if (challengeState.mode === ChallengeMode.TIMED) {
@@ -566,17 +575,17 @@ export class GameScene {
                     const sec = Math.max(0, Math.ceil((challengeState.freezeEndAt - Date.now()) / 1000));
                     this.ctx.fillStyle = '#4FC3F7';
                     this.ctx.font = 'bold 18px Arial';
-                    this.ctx.fillText(`❄️ 冻结 ${sec}s`, this.screenWidth / 2, 23);
+                    this.ctx.fillText(`❄️ 冻结 ${sec}s`, this.screenWidth / 2, this.topUIOffset + 3);
                 } else {
                     const isLowTime = challengeState.timeRemaining <= 10;
                     this.ctx.fillStyle = isLowTime ? '#FF5252' : '#FFFFFF';
                     this.ctx.font = 'bold 20px Arial';
-                    this.ctx.fillText(`⏱ ${challengeState.timeRemaining}s`, this.screenWidth / 2, 21);
+                    this.ctx.fillText(`⏱ ${challengeState.timeRemaining}s`, this.screenWidth / 2, this.topUIOffset + 1);
                 }
             } else if (challengeState.mode === ChallengeMode.STEPPED) {
                 this.ctx.fillStyle = '#FFB74D';
                 this.ctx.font = 'bold 18px Arial';
-                this.ctx.fillText(`👣 步数: ${challengeState.stepsRemaining}`, this.screenWidth / 2, 23);
+                this.ctx.fillText(`👣 步数: ${challengeState.stepsRemaining}`, this.screenWidth / 2, this.topUIOffset + 3);
             }
         }
 
@@ -635,13 +644,13 @@ export class GameScene {
         this.achievementNotifications = this.achievementNotifications.filter(n => now - n.startTime < 2000);
 
         this.achievementNotifications.forEach((n, index) => {
-            const barY = 105 + index * 44;
+            const barY = this.topUIOffset + 85 + index * 44;
             const barWidth = this.screenWidth - 40;
             const barX = 20;
 
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
             this.ctx.beginPath();
-            this.ctx.roundRect(barX, barY, barWidth, 38, 8);
+            this.ctx.roundRect(barX, barY, barWidth, 38, [8]);
             this.ctx.fill();
 
             this.ctx.fillStyle = '#FFD700';

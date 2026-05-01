@@ -17,8 +17,11 @@ class Main {
         // 初始化核心逻辑
         this.gameManager = new GameManager();
         
+        // 创建主画布
+        const canvas = typeof wx !== 'undefined' ? wx.createCanvas() : document.createElement('canvas');
+
         // 初始化渲染层
-        this.gameScene = new GameScene(this.gameManager);
+        this.gameScene = new GameScene(this.gameManager, canvas);
         
         // 绑定状态回调处理胜负逻辑
         this.gameManager.registerCallbacks({

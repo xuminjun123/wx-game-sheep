@@ -1,10 +1,23 @@
 {
-  "libVersion": "3.3.4",
-  "projectname": "wx-game-sheep",
+  "libVersion": "3.15.2",
+  "projectname": "wx-game",
   "compileType": "game",
   "condition": {},
   "setting": {
     "urlCheck": false,
-    "autoAudits": false
+    "autoAudits": false,
+    "coverView": false,
+    "lazyloadPlaceholderEnable": false,
+    "skylineRenderEnable": false,
+    "preloadBackgroundData": false,
+    "useApiHook": true,
+    "showShadowRootInWxmlPanel": false,
+    "useStaticServer": false,
+    "useLanDebug": false,
+    "showES6CompileOption": false,
+    "compileHotReLoad": false,
+    "checkInvalidKey": true,
+    "ignoreDevUnusedFiles": true,
+    "bigPackageSizeSupport": false
   }
 }

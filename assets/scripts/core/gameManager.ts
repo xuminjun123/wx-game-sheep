@@ -251,10 +251,8 @@ export class GameManager {
         }
 
         if (card.state === CardState.MAP) {
-            WechatUtils.vibrate('light');
             this.slotManager.insertCard(card);
         } else {
-            WechatUtils.vibrate('light');
             this.slotManager.moveFromTempToSlot(card);
         }
 

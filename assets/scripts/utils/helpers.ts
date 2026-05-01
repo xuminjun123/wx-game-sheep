@@ -155,4 +155,27 @@ export class WechatUtils {
             console.error('setStorage error:', e);
         }
     }
+
+    /**
+     * 获取系统信息，包含安全区域 (safeArea)
+     * 用于处理全面屏（刘海屏）适配
+     */
+    public static getSystemInfo(): any {
+        if (typeof wx !== 'undefined' && wx.getSystemInfoSync) {
+            return wx.getSystemInfoSync();
+        }
+        // 非微信环境下的降级处理
+        return {
+            screenWidth: window.innerWidth,
+            screenHeight: window.innerHeight,
+            safeArea: {
+                top: 0,
+                left: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight,
+                width: window.innerWidth,
+                height: window.innerHeight
+            }
+        };
+    }
 }
