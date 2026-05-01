@@ -23,6 +23,8 @@ export class GameManager {
         [PropType.UNDO]: 3,
         [PropType.REMOVE]: 1,
     };
+    /** 场上剩余可操作卡牌计数（MAP + TEMP 状态） */
+    private activeCount: number = 0;
     /** 状态变更回调 */
     private onStateChange?: (state: GameState) => void;
     /** 卡牌数据变更回调 */
@@ -111,6 +113,7 @@ export class GameManager {
 
         const config = getLevelConfig(this.currentLevel);
         this.cards = generateLevel(config);
+        this.activeCount = this.cards.length;
         updateCoverStatus(this.cards);
 
         this.setState(GameState.PLAYING);
@@ -146,14 +149,14 @@ export class GameManager {
             WechatUtils.vibrate('light');
             this.slotManager.moveFromTempToSlot(card);
         }
-        
+
+        this.activeCount--;
         updateCoverStatus(this.cards);
 
         this.onCardsChange?.(this.cards);
         this.onSlotsChange?.(this.slotManager.getSlots());
 
-        const remainingCards = this.cards.filter(c => c.state === CardState.MAP || c.state === CardState.TEMP);
-        if (remainingCards.length === 0 && this.slotManager.getSlots().length === 0) {
+        if (this.activeCount === 0 && this.slotManager.getSlots().length === 0) {
             this.setState(GameState.SUCCESS);
             return true;
         }

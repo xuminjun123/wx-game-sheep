@@ -23,6 +23,8 @@ export class GameScene {
     private tempY: number = 0;
 
     private propButtons: IButton[] = [];
+    private lastClickTime = 0;
+    private readonly CLICK_COOLDOWN = 150;
 
     private colors: Record<number, string> = {
         [CardType.SHEEP]: '#FFB6C1',
@@ -125,6 +127,10 @@ export class GameScene {
     }
 
     private handleClick(x: number, y: number) {
+        const now = Date.now();
+        if (now - this.lastClickTime < this.CLICK_COOLDOWN) return;
+        this.lastClickTime = now;
+
         // 1. 检查道具点击
         for (const btn of this.propButtons) {
             if (x >= btn.x && x <= btn.x + btn.width &&
@@ -209,57 +215,53 @@ export class GameScene {
     }
 
     private drawCard(card: ICard) {
+        this.drawCardAt(card, card.x, card.y, card.isCovered);
+    }
+
+    private drawCardAt(card: ICard, x: number, y: number, isCovered: boolean) {
         this.ctx.save();
 
         const radius = UI_CONFIG.RADII.CARD;
+        const w = card.width;
+        const h = card.height;
 
-        // 绘制卡牌阴影
         this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
         this.ctx.shadowBlur = 6;
         this.ctx.shadowOffsetY = 3;
 
-        // 绘制卡牌主体（圆角）
-        this.ctx.fillStyle = card.isCovered ? UI_CONFIG.COLORS.CARD_COVERED : UI_CONFIG.COLORS.CARD_WHITE;
+        this.ctx.fillStyle = isCovered ? UI_CONFIG.COLORS.CARD_COVERED : UI_CONFIG.COLORS.CARD_WHITE;
         this.ctx.beginPath();
-        this.ctx.roundRect(card.x, card.y, card.width, card.height, radius);
+        this.ctx.roundRect(x, y, w, h, radius);
         this.ctx.fill();
 
-        // 绘制边框
         this.ctx.shadowColor = 'transparent';
-        this.ctx.strokeStyle = card.isCovered ? UI_CONFIG.COLORS.CARD_BORDER_COVERED : UI_CONFIG.COLORS.CARD_BORDER;
+        this.ctx.strokeStyle = isCovered ? UI_CONFIG.COLORS.CARD_BORDER_COVERED : UI_CONFIG.COLORS.CARD_BORDER;
         this.ctx.lineWidth = 2;
         this.ctx.stroke();
 
-        // 绘制内部图案区域
         const innerMargin = 6;
-        this.ctx.fillStyle = card.isCovered ? '#757575' : this.getCardColor(card.type);
+        this.ctx.fillStyle = isCovered ? '#757575' : this.getCardColor(card.type);
         this.ctx.beginPath();
         this.ctx.roundRect(
-            card.x + innerMargin,
-            card.y + innerMargin,
-            card.width - innerMargin * 2,
-            card.height - innerMargin * 2,
+            x + innerMargin,
+            y + innerMargin,
+            w - innerMargin * 2,
+            h - innerMargin * 2,
             radius - 2
         );
         this.ctx.fill();
 
-        // 绘制图案文字(Emoji)
         const emoji = this.emojis[card.type] || '?';
-        this.ctx.fillStyle = card.isCovered ? '#bdbdbd' : '#333333';
+        this.ctx.fillStyle = isCovered ? '#bdbdbd' : '#333333';
         this.ctx.font = '36px Arial';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
-        this.ctx.fillText(
-            emoji,
-            card.x + card.width / 2,
-            card.y + card.height / 2 + 4
-        );
+        this.ctx.fillText(emoji, x + w / 2, y + h / 2 + 4);
 
-        // 如果被遮挡，绘制半透明黑底
-        if (card.isCovered) {
+        if (isCovered) {
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
             this.ctx.beginPath();
-            this.ctx.roundRect(card.x, card.y, card.width, card.height, radius);
+            this.ctx.roundRect(x, y, w, h, radius);
             this.ctx.fill();
         }
 
@@ -279,14 +281,9 @@ export class GameScene {
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(startX, this.slotY - 5, slotWidth, slotHeight);
 
-        // 绘制槽位内的卡牌
-        // 按实际排序后的索引渲染位置
         slotCards.forEach((card, index) => {
-            card.x = startX + 5 + index * (this.cardWidth + 2);
-            card.y = this.slotY;
-            card.isCovered = false; // 槽位内的卡牌绝不被遮挡
-
-            this.drawCard(card);
+            const drawX = startX + 5 + index * (this.cardWidth + 2);
+            this.drawCardAt(card, drawX, this.slotY, false);
         });
     }
 
@@ -305,13 +302,9 @@ export class GameScene {
         this.ctx.lineWidth = 2;
         this.ctx.strokeRect(startX, this.tempY - 5, slotWidth, slotHeight);
 
-        // 绘制暂存区内的卡牌
         tempCards.forEach((card, index) => {
-            card.x = startX + 5 + index * (this.cardWidth + 2);
-            card.y = this.tempY;
-            card.isCovered = false;
-
-            this.drawCard(card);
+            const drawX = startX + 5 + index * (this.cardWidth + 2);
+            this.drawCardAt(card, drawX, this.tempY, false);
         });
     }
 

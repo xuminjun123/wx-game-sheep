@@ -42,6 +42,32 @@ export function getLevelConfig(level: number): ILevelConfig {
 }
 
 /**
+ * 按权重随机选取一个层级，低层概率更高
+ * @param maxLayer 最大层级数
+ * @param layerCount 各层级已分配卡牌计数
+ * @param layerCapacity 每层平均容量上限
+ * @returns 选中的层级编号
+ */
+function pickWeightedLayer(maxLayer: number, layerCount: Map<number, number>, layerCapacity: number): number {
+    const weights: number[] = [];
+    let totalWeight = 0;
+
+    for (let l = 0; l < maxLayer; l++) {
+        const w = Math.max(1, (maxLayer - l) * 2 - (layerCount.get(l)! / layerCapacity) * (maxLayer - l));
+        weights.push(w);
+        totalWeight += w;
+    }
+
+    let rand = Math.random() * totalWeight;
+    for (let l = 0; l < maxLayer; l++) {
+        rand -= weights[l];
+        if (rand <= 0) return l;
+    }
+
+    return maxLayer - 1;
+}
+
+/**
  * 生成关卡卡牌数据
  * 确保总数为 3 的倍数，随机分布在不同层级
  * @param config 关卡配置
@@ -73,13 +99,18 @@ export function generateLevel(config: ILevelConfig): ICard[] {
 
     const cards: ICard[] = [];
 
-    for (let i = 0; i < shuffledTypes.length; i++) {
-        const layer = i % config.maxLayer;
-        const posInLayer = Math.floor(i / config.maxLayer);
-        const col = posInLayer % config.cols;
-        const row = Math.floor(posInLayer / config.cols);
+    const layerCapacity = Math.ceil(shuffledTypes.length / config.maxLayer);
 
-        // 增加轻微的随机偏移 (±5像素)，使堆叠看起来更自然
+    const layerCount = new Map<number, number>();
+    for (let l = 0; l < config.maxLayer; l++) layerCount.set(l, 0);
+
+    for (let i = 0; i < shuffledTypes.length; i++) {
+        const layer = pickWeightedLayer(config.maxLayer, layerCount, layerCapacity);
+        layerCount.set(layer, layerCount.get(layer)! + 1);
+
+        const col = i % config.cols;
+        const row = Math.floor(i / config.cols) % config.rows;
+
         const randomOffsetX = (Math.random() - 0.5) * 10;
         const randomOffsetY = (Math.random() - 0.5) * 10;
 

@@ -58,12 +58,39 @@ export function isCardCovered(target: ICard, allCards: ICard[]): boolean {
 
 /**
  * 批量更新所有地图上卡牌的遮挡状态
+ * 按层级分组后仅与更高层级比较，降低比较次数
  * @param cards 场上所有卡牌数组
  */
 export function updateCoverStatus(cards: ICard[]): void {
+  const layerMap = new Map<number, ICard[]>();
   for (const card of cards) {
     if (card.state !== CardState.MAP) continue;
-    card.isCovered = isCardCovered(card, cards);
+    if (!layerMap.has(card.layer)) layerMap.set(card.layer, []);
+    layerMap.get(card.layer)!.push(card);
+  }
+
+  const maxLayer = Math.max(...layerMap.keys(), 0);
+
+  for (const card of cards) {
+    if (card.state !== CardState.MAP) continue;
+    card.isCovered = false;
+
+    for (let l = card.layer + 1; l <= maxLayer; l++) {
+      const upperCards = layerMap.get(l);
+      if (!upperCards) continue;
+
+      for (const upper of upperCards) {
+        if (isRectOverlap(
+          card.x, card.y, card.width, card.height,
+          upper.x, upper.y, upper.width, upper.height
+        )) {
+          card.isCovered = true;
+          break;
+        }
+      }
+
+      if (card.isCovered) break;
+    }
   }
 }
 
