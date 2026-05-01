@@ -78,6 +78,8 @@ export interface ICard {
     state: CardState;
     /** 在槽位中的索引位置 */
     slotIndex: number;
+    /** 是否处于高亮状态（提示道具） */
+    highlighted?: boolean;
 }
 
 /**
@@ -104,6 +106,14 @@ export interface ILevelConfig {
     cols: number;
     /** 地图行数 */
     rows: number;
+    /** 主题 ID（可选） */
+    themeId?: string;
+    /** 挑战模式（可选） */
+    challengeMode?: ChallengeMode;
+    /** 限时秒数（限时模式） */
+    timeLimit?: number;
+    /** 限步步数（限步模式） */
+    stepLimit?: number;
 }
 
 /**
@@ -116,6 +126,94 @@ export enum PropType {
     UNDO = 'undo',
     /** 移出 - 将槽位最后 3 张卡牌移出暂存 */
     REMOVE = 'remove',
+    /** 提示 - 高亮场上 3 张同类型未遮挡卡牌 */
+    HINT = 'hint',
+    /** 冻结 - 暂停限时关卡倒计时 5 秒 */
+    FREEZE = 'freeze',
+}
+
+/**
+ * 挑战模式枚举
+ */
+export enum ChallengeMode {
+    /** 无挑战 */
+    NONE = 'none',
+    /** 限时模式 */
+    TIMED = 'timed',
+    /** 限步模式 */
+    STEPPED = 'stepped',
+}
+
+/**
+ * 挑战状态接口
+ */
+export interface IChallengeState {
+    /** 当前挑战模式 */
+    mode: ChallengeMode;
+    /** 剩余秒数（限时模式） */
+    timeRemaining: number;
+    /** 剩余步数（限步模式） */
+    stepsRemaining: number;
+    /** 是否处于冻结状态 */
+    isFrozen: boolean;
+    /** 冻结结束时间戳（毫秒） */
+    freezeEndAt: number;
+}
+
+/**
+ * 主题配置接口
+ */
+export interface IThemeConfig {
+    /** 主题唯一标识 */
+    id: string;
+    /** 主题显示名称 */
+    name: string;
+    /** 背景渐变色（至少 2 个色值） */
+    bgColors: [string, string];
+    /** 卡牌内部区域颜色映射（CardType -> 颜色值） */
+    cardColorMap: Record<number, string>;
+}
+
+/**
+ * 成就类型枚举
+ */
+export enum AchievementType {
+    /** 首次通关 */
+    FIRST_CLEAR = 'first_clear',
+    /** 累计三消 10 次 */
+    TRIPLE_MATCH_10 = 'triple_match_10',
+    /** 连续通关 3 关不失败 */
+    WIN_STREAK_3 = 'win_streak_3',
+    /** 在 60 秒内通关 */
+    SPEED_CLEAR = 'speed_clear',
+    /** 不使用任何道具通关 */
+    NO_PROP_CLEAR = 'no_prop_clear',
+}
+
+/**
+ * 成就记录接口
+ */
+export interface IAchievementRecord {
+    /** 成就类型 */
+    type: AchievementType;
+    /** 是否已解锁 */
+    unlocked: boolean;
+    /** 解锁时间戳（毫秒），未解锁时为 0 */
+    unlockedAt: number;
+}
+
+/**
+ * 难度记录接口（单关表现）
+ */
+export interface IDifficultyRecord {
+    /** 关卡编号 */
+    level: number;
+    /** 是否通关 */
+    success: boolean;
+    /** 通关用时（秒），失败时为 0 */
+    clearTime: number;
+    /** 是否使用了道具 */
+    usedProps: boolean;
 }
 
 /**
@@ -130,6 +228,8 @@ export const GAME_CONFIG = {
     CARD_SIZE: { width: 80, height: 90 } as ICardSize,
     /** 卡牌层级间距 */
     LAYER_OFFSET: { x: 2, y: 2 },
+    /** 暂存区最大容量 */
+    MAX_TEMP_COUNT: 3,
 };
 
 /**

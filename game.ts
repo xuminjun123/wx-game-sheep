@@ -1,6 +1,7 @@
 import { GameManager } from './assets/scripts/core/gameManager';
 import { GameScene } from './assets/scripts/ui/gameScene';
 import { WechatUtils } from './assets/scripts/utils/helpers';
+import { AchievementType } from './assets/scripts/utils/types';
 
 class Main {
     private gameManager: GameManager;
@@ -30,11 +31,13 @@ class Main {
                         this.gameManager.startLevel(nextLevel);
                     });
                 } else if (state === 'failed') {
-                    WechatUtils.showModal('失败', '槽位已满，游戏结束！', true, () => {
+                    WechatUtils.showModal('失败', this.gameManager.getFailureReason(), true, () => {
                         this.gameManager.startLevel(this.gameManager.getCurrentLevel());
                     });
                 }
             },
+            onChallengeTick: () => this.gameScene.render(),
+            onAchievementUnlock: (type) => this.gameScene.showAchievementNotification(type),
             onCardsChange: () => this.gameScene.render(),
             onSlotsChange: () => this.gameScene.render()
         });

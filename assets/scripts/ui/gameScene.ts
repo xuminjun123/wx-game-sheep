@@ -1,5 +1,5 @@
 import { GameManager } from '../core/gameManager';
-import { ICard, CardState, GAME_CONFIG, CardType, GameState, UI_CONFIG } from '../utils/types';
+import { ICard, CardState, GAME_CONFIG, CardType, GameState, UI_CONFIG, ChallengeMode, AchievementType } from '../utils/types';
 
 interface IButton {
     id: string;
@@ -25,6 +25,7 @@ export class GameScene {
     private propButtons: IButton[] = [];
     private lastClickTime = 0;
     private readonly CLICK_COOLDOWN = 150;
+    private achievementNotifications: Array<{ type: AchievementType; name: string; startTime: number }> = [];
 
     private colors: Record<number, string> = {
         [CardType.SHEEP]: '#FFB6C1',
@@ -93,15 +94,21 @@ export class GameScene {
     private initPropButtons() {
         const btnWidth = 80;
         const btnHeight = 40;
-        const gap = 20;
-        const totalWidth = btnWidth * 3 + gap * 2;
-        const startX = (this.screenWidth - totalWidth) / 2;
-        const startY = this.tempY - btnHeight - 20;
+        const gap = 15;
+        const row1TotalWidth = btnWidth * 3 + gap * 2;
+        const row1StartX = (this.screenWidth - row1TotalWidth) / 2;
+        const row1Y = this.tempY - btnHeight * 2 - 30;
+
+        const row2TotalWidth = btnWidth * 2 + gap;
+        const row2StartX = (this.screenWidth - row2TotalWidth) / 2;
+        const row2Y = row1Y + btnHeight + 10;
 
         this.propButtons = [
-            { id: 'shuffle', x: startX, y: startY, width: btnWidth, height: btnHeight, text: '🔀 洗牌' },
-            { id: 'undo', x: startX + btnWidth + gap, y: startY, width: btnWidth, height: btnHeight, text: '↩️ 撤回' },
-            { id: 'remove', x: startX + (btnWidth + gap) * 2, y: startY, width: btnWidth, height: btnHeight, text: '⬆️ 移出' },
+            { id: 'shuffle', x: row1StartX, y: row1Y, width: btnWidth, height: btnHeight, text: '🔀 洗牌' },
+            { id: 'undo', x: row1StartX + btnWidth + gap, y: row1Y, width: btnWidth, height: btnHeight, text: '↩️ 撤回' },
+            { id: 'remove', x: row1StartX + (btnWidth + gap) * 2, y: row1Y, width: btnWidth, height: btnHeight, text: '⬆️ 移出' },
+            { id: 'hint', x: row2StartX, y: row2Y, width: btnWidth, height: btnHeight, text: '💡 提示' },
+            { id: 'freeze', x: row2StartX + btnWidth + gap, y: row2Y, width: btnWidth, height: btnHeight, text: '❄️ 冻结' },
             { id: 'restart', x: this.screenWidth - 100, y: 40, width: 80, height: 36, text: '🔄 重开' },
         ];
     }
@@ -138,6 +145,8 @@ export class GameScene {
                 if (btn.id === 'shuffle') this.gameManager.useShuffle();
                 if (btn.id === 'undo') this.gameManager.useUndo();
                 if (btn.id === 'remove') this.gameManager.useRemove();
+                if (btn.id === 'hint') this.gameManager.useHint();
+                if (btn.id === 'freeze') this.gameManager.useFreeze();
                 if (btn.id === 'restart') this.gameManager.startLevel(this.gameManager.getCurrentLevel());
                 return;
             }
@@ -173,10 +182,11 @@ export class GameScene {
             y >= card.y && y <= card.y + card.height;
     }
 
-    // 随机生成足够多的颜色以应对高等级
+    /** 获取卡牌颜色，优先使用主题 cardColorMap */
     private getCardColor(type: number): string {
+        const themeColor = this.gameManager.getTheme().cardColorMap[type];
+        if (themeColor) return themeColor;
         if (this.colors[type]) return this.colors[type];
-        // 随机生成一个柔和的颜色
         const r = Math.floor(Math.random() * 127 + 128).toString(16);
         const g = Math.floor(Math.random() * 127 + 128).toString(16);
         const b = Math.floor(Math.random() * 127 + 128).toString(16);
@@ -186,9 +196,10 @@ export class GameScene {
 
     public render() {
         // 绘制背景渐变
+        const bgColors = this.gameManager.getTheme().bgColors;
         const gradient = this.ctx.createLinearGradient(0, 0, 0, this.screenHeight);
-        gradient.addColorStop(0, UI_CONFIG.COLORS.BG_GRADIENT[0]);
-        gradient.addColorStop(1, UI_CONFIG.COLORS.BG_GRADIENT[1]);
+        gradient.addColorStop(0, bgColors[0]);
+        gradient.addColorStop(1, bgColors[1]);
         this.ctx.fillStyle = gradient;
         this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
 
@@ -212,6 +223,9 @@ export class GameScene {
 
         // 5. 渲染UI文字信息
         this.drawUI();
+
+        // 6. 渲染成就通知条
+        this.drawAchievementNotifications();
     }
 
     private drawCard(card: ICard) {
@@ -265,6 +279,17 @@ export class GameScene {
             this.ctx.fill();
         }
 
+        if (card.highlighted) {
+            const blink = Math.floor(Date.now() / 500) % 2 === 0;
+            if (blink) {
+                this.ctx.strokeStyle = '#FFD700';
+                this.ctx.lineWidth = 3;
+                this.ctx.beginPath();
+                this.ctx.roundRect(x, y, w, h, radius);
+                this.ctx.stroke();
+            }
+        }
+
         this.ctx.restore();
     }
 
@@ -312,24 +337,32 @@ export class GameScene {
         const propsCount = this.gameManager.getProps();
 
         this.propButtons.forEach(btn => {
-            // 按钮背景
             this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_PRIMARY;
             this.ctx.beginPath();
             this.ctx.roundRect(btn.x, btn.y, btn.width, btn.height, UI_CONFIG.RADII.BUTTON);
             this.ctx.fill();
 
-            // 按钮文字
+            if (btn.id === 'restart') {
+                this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_TEXT;
+                this.ctx.font = '14px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2);
+                return;
+            }
+
             this.ctx.fillStyle = UI_CONFIG.COLORS.BTN_TEXT;
             this.ctx.font = '14px Arial';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
             this.ctx.fillText(btn.text, btn.x + btn.width / 2, btn.y + btn.height / 2 - 5);
 
-            // 剩余次数
             let count = 0;
             if (btn.id === 'shuffle') count = propsCount.shuffle;
             if (btn.id === 'undo') count = propsCount.undo;
             if (btn.id === 'remove') count = propsCount.remove;
+            if (btn.id === 'hint') count = propsCount.hint;
+            if (btn.id === 'freeze') count = propsCount.freeze;
 
             this.ctx.font = '12px Arial';
             this.ctx.fillText(`剩余: ${count}`, btn.x + btn.width / 2, btn.y + btn.height / 2 + 10);
@@ -340,17 +373,42 @@ export class GameScene {
         const allCards = this.gameManager.getCards();
         const mapCards = allCards.filter(c => c.state === CardState.MAP);
         const level = this.gameManager.getCurrentLevel();
+        const theme = this.gameManager.getTheme();
 
-        this.ctx.fillStyle = '#333';
-        this.ctx.font = 'bold 24px Arial';
+        const isDark = this.isDarkBg(theme.bgColors);
+        this.ctx.fillStyle = isDark ? '#FFFFFF' : '#333333';
+        this.ctx.font = 'bold 20px Arial';
         this.ctx.textAlign = 'left';
         this.ctx.textBaseline = 'top';
+        this.ctx.fillText(theme.name, 20, 15);
+
+        this.ctx.font = 'bold 24px Arial';
         this.ctx.fillText(`关卡: ${level}`, 20, 40);
 
         this.ctx.font = '20px Arial';
-        this.ctx.fillText(`剩余卡牌: ${mapCards.length}`, 20, 80);
+        this.ctx.fillText(`剩余卡牌: ${mapCards.length}`, 20, 75);
 
-        // 游戏状态如果在成功/失败，居中显示大字
+        const challengeState = this.gameManager.getChallengeState();
+        if (challengeState.mode === ChallengeMode.TIMED) {
+            if (challengeState.isFrozen && challengeState.freezeEndAt > Date.now()) {
+                const sec = Math.max(0, Math.ceil((challengeState.freezeEndAt - Date.now()) / 1000));
+                this.ctx.fillStyle = '#2196F3';
+                this.ctx.font = 'bold 20px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText(`❄️ 冻结中 ${sec}s`, this.screenWidth / 2, 20);
+            } else {
+                this.ctx.fillStyle = '#F44336';
+                this.ctx.font = 'bold 20px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText(`⏱ 剩余: ${challengeState.timeRemaining}s`, this.screenWidth / 2, 20);
+            }
+        } else if (challengeState.mode === ChallengeMode.STEPPED) {
+            this.ctx.fillStyle = '#FF9800';
+            this.ctx.font = 'bold 20px Arial';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText(`👣 剩余步数: ${challengeState.stepsRemaining}`, this.screenWidth / 2, 20);
+        }
+
         const state = this.gameManager.getState();
         if (state === GameState.SUCCESS || state === GameState.FAILED) {
             this.ctx.fillStyle = state === GameState.SUCCESS ? '#4CAF50' : '#F44336';
@@ -363,5 +421,52 @@ export class GameScene {
                 this.screenHeight / 2 - 100
             );
         }
+    }
+
+    /** 判断背景色是否为深色，用于决定文字颜色 */
+    private isDarkBg(bgColors: [string, string]): boolean {
+        const hex = bgColors[0].replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        return (r * 0.299 + g * 0.587 + b * 0.114) < 128;
+    }
+
+    /** 显示成就解锁通知 */
+    public showAchievementNotification(type: AchievementType): void {
+        const nameMap: Record<string, string> = {
+            [AchievementType.FIRST_CLEAR]: '首次通关',
+            [AchievementType.TRIPLE_MATCH_10]: '累计三消10次',
+            [AchievementType.WIN_STREAK_3]: '连续通关3关',
+            [AchievementType.SPEED_CLEAR]: '60秒速通',
+            [AchievementType.NO_PROP_CLEAR]: '无道具通关',
+        };
+        this.achievementNotifications.push({
+            type,
+            name: nameMap[type] || '未知成就',
+            startTime: Date.now(),
+        });
+    }
+
+    private drawAchievementNotifications(): void {
+        const now = Date.now();
+        this.achievementNotifications = this.achievementNotifications.filter(n => now - n.startTime < 2000);
+
+        this.achievementNotifications.forEach((n, index) => {
+            const barY = 105 + index * 44;
+            const barWidth = this.screenWidth - 40;
+            const barX = 20;
+
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+            this.ctx.beginPath();
+            this.ctx.roundRect(barX, barY, barWidth, 38, 8);
+            this.ctx.fill();
+
+            this.ctx.fillStyle = '#FFD700';
+            this.ctx.font = 'bold 16px Arial';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(`🏆 成就解锁: ${n.name}！`, this.screenWidth / 2, barY + 19);
+        });
     }
 }

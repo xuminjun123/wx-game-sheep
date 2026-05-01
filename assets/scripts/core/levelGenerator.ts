@@ -1,5 +1,11 @@
 import { ICard, CardType, CardState, ILevelConfig, GAME_CONFIG } from '../utils/types';
 import { ArrayUtils } from '../utils/helpers';
+import { DifficultyManager } from './difficultyManager';
+
+/**
+ * 全局难度管理器实例，负责根据玩家历史表现调整关卡配置
+ */
+const difficultyManager = new DifficultyManager();
 
 /**
  * 生成唯一 ID
@@ -21,24 +27,36 @@ export const LEVEL_CONFIGS: ILevelConfig[] = [
 ];
 
 /**
- * 获取指定关卡的配置
+ * 获取指定关卡的配置，经过自适应难度调整
  * @param level 关卡编号 (从 1 开始)
- * @returns 关卡配置
+ * @returns 经过难度调整的关卡配置
  */
 export function getLevelConfig(level: number): ILevelConfig {
+    let baseConfig: ILevelConfig;
+
     if (level <= LEVEL_CONFIGS.length) {
-        return LEVEL_CONFIGS[level - 1];
+        baseConfig = LEVEL_CONFIGS[level - 1];
+    } else {
+        const lastConfig = LEVEL_CONFIGS[LEVEL_CONFIGS.length - 1];
+        baseConfig = {
+            ...lastConfig,
+            level,
+            cardTypeCount: Math.min(lastConfig.cardTypeCount + (level - LEVEL_CONFIGS.length) * 2, 20),
+            maxLayer: lastConfig.maxLayer + (level - LEVEL_CONFIGS.length) * 2,
+            cols: lastConfig.cols + (level - LEVEL_CONFIGS.length),
+            rows: lastConfig.rows + (level - LEVEL_CONFIGS.length),
+        };
     }
 
-    const lastConfig = LEVEL_CONFIGS[LEVEL_CONFIGS.length - 1];
-    return {
-        ...lastConfig,
-        level,
-        cardTypeCount: Math.min(lastConfig.cardTypeCount + (level - LEVEL_CONFIGS.length) * 2, 20),
-        maxLayer: lastConfig.maxLayer + (level - LEVEL_CONFIGS.length) * 2,
-        cols: lastConfig.cols + (level - LEVEL_CONFIGS.length),
-        rows: lastConfig.rows + (level - LEVEL_CONFIGS.length),
-    };
+    return difficultyManager.getAdjustedConfig(level, baseConfig);
+}
+
+/**
+ * 获取全局难度管理器实例，供 GameManager 记录关卡表现
+ * @returns DifficultyManager 实例
+ */
+export function getDifficultyManager(): DifficultyManager {
+    return difficultyManager;
 }
 
 /**
@@ -70,7 +88,7 @@ function pickWeightedLayer(maxLayer: number, layerCount: Map<number, number>, la
 /**
  * 生成关卡卡牌数据
  * 确保总数为 3 的倍数，随机分布在不同层级
- * @param config 关卡配置
+ * @param config 关卡配置（经过难度调整）
  * @returns 生成的卡牌数组
  */
 export function generateLevel(config: ILevelConfig): ICard[] {
@@ -125,6 +143,7 @@ export function generateLevel(config: ILevelConfig): ICard[] {
             isCovered: false,
             state: CardState.MAP,
             slotIndex: -1,
+            highlighted: false,
         });
     }
 
